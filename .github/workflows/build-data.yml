@@ -320,7 +320,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/hwdb rel
           cp out/japan-highways.hwdb app/src/main/assets/hwdb/
-          TASKS=":app:assembleRelease"（:core:test
+          TASKS=":app:assembleRelease"
           if [ "$SIGNED" = true ]; then TASKS="$TASKS :app:bundleRelease"; fi
           ./gradlew --no-daemon $TASKS \
             -Phwdb.manifestUrl=https://github.com/${{ github.repository }}/releases/download/hwdb-latest/hwdb-manifest.json \
