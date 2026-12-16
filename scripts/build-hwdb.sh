@@ -12,8 +12,7 @@ if [ ! -f "$WORK/japan.osm.pbf" ]; then
   curl -fL --retry 5 -o "$WORK/japan.osm.pbf" https://download.geofabrik.de/asia/japan-latest.osm.pbf
 fi
 osmium tags-filter "$WORK/japan.osm.pbf" \
-  w/highway=motorway,motorway_link,trunk,trunk_link \
-  w/toll=yes w/motorroad=yes \
+  w/highway \
   nwr/highway=services,rest_area \
   n/highway=motorway_junction,speed_camera n/barrier=toll_booth \
   nwr/amenity=fuel,charging_station,restaurant,fast_food,food_court,cafe,toilets,shower,atm,bank,information \
