@@ -122,12 +122,12 @@ object BypassClassifier {
 
     private fun isCandidateMain(tags: Map<String, String>): Boolean {
         val hw = tags["highway"]
-        return hw == "trunk" || hw == "primary"
+        return hw != null && !hw.endsWith("_link")
     }
 
     private fun isCandidateLink(tags: Map<String, String>): Boolean {
         val hw = tags["highway"]
-        return hw == "trunk_link" || hw == "primary_link"
+        return hw?.endsWith("_link") == true
     }
 
     // ================================================================== 候補の本線のつながり
@@ -484,7 +484,7 @@ object BypassClassifier {
         for (cw in data.roads.values) {
             if (cw.id !in keep) continue
             val hw = cw.tags["highway"]
-            if (hw != "trunk" && hw != "primary" && hw != "secondary") continue
+            if (hw == null || hw.endsWith("_link")) continue
             var attr: RoadAttr? = null
             for (k in cw.nodeIds.indices) {
                 val id = cw.nodeIds[k]
