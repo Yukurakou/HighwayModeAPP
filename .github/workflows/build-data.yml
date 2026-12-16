@@ -129,7 +129,7 @@ jobs:
       - name: Filter highways, rest areas, cameras, POIs
         run: |
           osmium tags-filter japan.osm.pbf \
-            w/highway=motorway,motorway_link,trunk,trunk_link \
+            w/highway \
             w/toll=yes w/motorroad=yes \
             nwr/highway=services,rest_area \
             n/highway=motorway_junction,speed_camera n/barrier=toll_booth \
