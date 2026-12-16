@@ -65,11 +65,11 @@ object BypassClassifier {
         /** ランプをたどる最大長 */
         val linkReach: Double = 3_000.0,
         /** 採用するひと続きの区間の、最短の長さ */
-        val minLength: Double = 3_000.0,
+        val minLength: Double = 0.0,
         /** 採用するひと続きの区間の、最短の広がり（端から端までの直線距離の目安） */
-        val minExtent: Double = 2_000.0,
+        val minExtent: Double = 0.0,
         /** 採用するひと続きの区間に必要な、出口の IC の数 */
-        val minIcSites: Int = 2,
+        val minIcSites: Int = 1,
         /** IC を数えるとき、これより近いものは 1 か所と数える（1 つの IC・JCT の出口が複数あるため） */
         val icSiteGap: Double = 1_000.0,
         /** IC の手掛かりを反対車線にも写す距離 */
