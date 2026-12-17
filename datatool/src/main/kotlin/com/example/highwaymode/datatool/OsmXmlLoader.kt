@@ -213,10 +213,7 @@ class OsmXmlLoader(private val file: File, private val log: (String) -> Unit = {
     ) {
         val hw = tags["highway"]
         when {
-            hw != null && hw in OverpassParser.ROAD_HIGHWAYS && ids.size >= 2 -> {
-                // 一般の主要地方道・県道は有料・自動車専用のものだけ（国道は BypassClassifier で判定）
-                val minor = hw.startsWith("primary") || hw.startsWith("secondary")
-                if (minor && tags["toll"] != "yes" && tags["motorroad"] != "yes") return
+            hw != null && hw in setOf("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential") && ids.size >= 2 -> {
                 roads.add(OsmWay(id, ids, la, lo, slim(tags, TileCodec.ROAD_KEYS)))
             }
             (hw == "services" || hw == "rest_area") && la.isNotEmpty() ->
