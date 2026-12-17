@@ -213,7 +213,7 @@ class OsmXmlLoader(private val file: File, private val log: (String) -> Unit = {
     ) {
         val hw = tags["highway"]
         when {
-            hw != null && hw != "services" && hw != "rest_area" && ids.size >= 2 -> {
+            hw != null && hw in setOf("motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link") && ids.size >= 2 -> {
                 roads.add(OsmWay(id, ids, la, lo, slim(tags, TileCodec.ROAD_KEYS)))
             }
             (hw == "services" || hw == "rest_area") && la.isNotEmpty() ->
