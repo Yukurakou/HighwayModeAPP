@@ -30,7 +30,7 @@ import java.security.MessageDigest
 object DevAccess {
 
     /** パスワードの SHA-256（パスワードを変えるときは、新しいパスワードの SHA-256 に置き換える） */
-    private const val PASSWORD_SHA256 = "550a4fe94719d587889800b74a2e017c615595b8b8639f6e560e78d5de6fb9f6"
+    private const val PASSWORD_SHA256 = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
 
     /** 開いてから、この時間を過ぎて作り直された画面（アプリが裏で終了した後の復元など）はパスワードを聞き直す */
     private const val UNLOCK_MS = 30 * 60_000L
