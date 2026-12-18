@@ -152,10 +152,13 @@ class TomTomFlowTiles(private val apiKey: String) {
     private fun url(x: Int, y: Int, params: Boolean): String {
         val sb = StringBuilder("https://api.tomtom.com/traffic/map/4/tile/flow/relative/")
             .append(ZOOM).append('/').append(x).append('/').append(y).append(".pbf?key=").append(URLEncoder.encode(apiKey, "UTF-8"))
+        private fun url(x: Int, y: Int, params: Boolean): String {
+        val sb = StringBuilder("https://api.tomtom.com/traffic/map/4/tile/flow/relative/")
+            .append(ZOOM).append('/').append(x).append('/').append(y).append(".pbf?key=").append(URLEncoder.encode(apiKey, "UTF-8"))
         if (params) {
-            // 高速道路〜主要な一般道（TomTom の道路の種類 0〜3）だけ。属性は使うものだけ
-            sb.append("&roadTypes=").append(URLEncoder.encode("[0,1,2,3]", "UTF-8"))
-            sb.append("&tags=").append(URLEncoder.encode("[traffic_level,traffic_road_coverage,road_closure,road_type,road_category]", "UTF-8"))
+            sb.append("&tags=").append(URLEncoder.encode("[traffic_level,traffic_road_coverage,road_closure,road_type]", "UTF-8"))
+        }
+        return sb.toString()
         }
         return sb.toString()
     }
