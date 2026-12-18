@@ -152,9 +152,6 @@ class TomTomFlowTiles(private val apiKey: String) {
     private fun url(x: Int, y: Int, params: Boolean): String {
         val sb = StringBuilder("https://api.tomtom.com/traffic/map/4/tile/flow/relative/")
             .append(ZOOM).append('/').append(x).append('/').append(y).append(".pbf?key=").append(URLEncoder.encode(apiKey, "UTF-8"))
-        private fun url(x: Int, y: Int, params: Boolean): String {
-        val sb = StringBuilder("https://api.tomtom.com/traffic/map/4/tile/flow/relative/")
-            .append(ZOOM).append('/').append(x).append('/').append(y).append(".pbf?key=").append(URLEncoder.encode(apiKey, "UTF-8"))
         if (params) {
             sb.append("&tags=").append(URLEncoder.encode("[traffic_level,traffic_road_coverage,road_closure,road_type]", "UTF-8"))
         }
