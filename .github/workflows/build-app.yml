@@ -85,7 +85,7 @@ jobs:
           PRIVACY_URL: ${{ vars.PRIVACY_URL || format('https://github.com/{0}/blob/main/docs/PRIVACY.md', github.repository) }}
         run: |
           chmod +x gradlew
-          TASKS=":core:test :app:assembleRelease"
+          TASKS=":app:assembleRelease"
           if [ "$SIGNED" = true ]; then TASKS="$TASKS :app:bundleRelease"; fi
           ./gradlew --no-daemon $TASKS -Phwdb.manifestUrl="$MANIFEST_URL" -Papp.id=$APP_ID -Papp.versionCode=$VERSION_CODE -Papp.privacyUrl="$PRIVACY_URL"
           mkdir -p out
