@@ -60,17 +60,7 @@ class TomTomFlowTiles(private val apiKey: String) {
      * 1 枚でも読めれば成功（読めなかった枚数は note に書く）。1 枚も読めなければ error。
      */
     fun fetch(q: TrafficQuery, rangeM: Double, corridor: RouteCorridor, cancel: CancelToken?): Result {
-        val now0 = System.currentTimeMillis()
-        if (now0 < tilesBlockedUntilMs) return segments.fetch(q, min(rangeM, TomTomFlowSegments.RANGE_M), corridor, cancel, "タイルが使えないため")
-        val r = fetchTiles(q, rangeM, corridor, cancel)
-        val e = r.error
-        if (r.tilesOk == 0 && e is HttpStatusException) {
-            // このキーではタイルが使えない・タイルの無料枠を使い切った・タイルの問い合わせが受け付けられない:
-            // 30 分は地点ごとの流れに切り替える（通信できないとき（HTTP の応答が無い）は、どちらも取れないので切り替えない）
-            tilesBlockedUntilMs = now0 + TILE_BLOCK_MS
-            return segments.fetch(q, min(rangeM, TomTomFlowSegments.RANGE_M), corridor, cancel, "タイルが使えないため（${short(e)}）")
-        }
-        return r
+        return segments.fetch(q, min(rangeM, TomTomFlowSegments.RANGE_M), corridor, cancel, "地点指定")
     }
 
     private fun fetchTiles(q: TrafficQuery, rangeM: Double, corridor: RouteCorridor, cancel: CancelToken?): Result {
