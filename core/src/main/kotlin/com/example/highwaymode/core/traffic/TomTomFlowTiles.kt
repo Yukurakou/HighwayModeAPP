@@ -156,8 +156,6 @@ class TomTomFlowTiles(private val apiKey: String) {
             sb.append("&tags=").append(URLEncoder.encode("[traffic_level,traffic_road_coverage,road_closure,road_type]", "UTF-8"))
         }
         return sb.toString()
-        }
-        return sb.toString()
     }
 
     companion object {
