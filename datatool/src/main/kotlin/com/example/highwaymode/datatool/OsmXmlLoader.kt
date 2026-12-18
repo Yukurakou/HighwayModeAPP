@@ -162,8 +162,8 @@ class OsmXmlLoader(private val file: File, private val log: (String) -> Unit = {
                                 val idA = ids.toArray()
                                 val before = roads.size
                                 handleWay(id, idA, laA, loA, tags, roads, areas, pois)
-                                // 道路として採ったウェイの上にある信号・横断歩道・踏切
-                                if (roads.size > before && barrierAll.size > 0) {
+                                // すべての道路で信号・横断歩道・踏切による区切りを入れない
+                                if (false && roads.size > before && barrierAll.size > 0) {
                                     for (nid in idA) if (barrierAll.get(nid) != 0) barrierOnRoads.add(nid)
                                 }
                             }
