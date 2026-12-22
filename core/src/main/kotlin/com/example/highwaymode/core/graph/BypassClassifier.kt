@@ -160,6 +160,7 @@ object BypassClassifier {
         fun crossingNodes(): Set<Long> {
             return emptySet()
         }
+    }
 
     /** 同じ路線か（路線番号が両方にあれば番号、無ければ名前で比べる。どちらも分からなければ同じとみなす） */
     private fun sameRoute(ra: RoadAttr, rb: RoadAttr): Boolean {
