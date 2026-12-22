@@ -157,8 +157,33 @@ object BypassClassifier {
 
         fun sameRoad(a: Int, b: Int): Boolean = sameRoute(keyRef[a], keyRef[b])
 
+        /**
+         * 国道どうしが平面で交わるノード（別の路線の本線が、同じノードを通り抜けている）。
+         * 立体交差ならノードを共有しない。合流・分岐（片方がそこで終わる）は数えない
+         */
         fun crossingNodes(): Set<Long> {
-            return emptySet()
+            // 腕の数: 途中を通るウェイは 2、端のウェイは 1
+            val arms = LongIntMap(n * 4)
+            for (w in mains) {
+                val ids = w.nodeIds
+                for (k in ids.indices) arms.add(ids[k], if (k == 0 || k == ids.size - 1) 1 else 2)
+            }
+            val at = HashMap<Long, MutableList<Int>>()
+            for (i in 0 until n) for (id in mains[i].nodeIds) {
+                if (arms.get(id) >= 4) at.getOrPut(id) { ArrayList(4) }.let { if (it.isEmpty() || it[it.size - 1] != i) it.add(i) }
+            }
+            val out = HashSet<Long>()
+            for ((id, list) in at) {
+                var differ = false
+                loop@ for (a in list.indices) for (b in a + 1 until list.size) {
+                    if (!sameRoad(list[a], list[b])) {
+                        differ = true
+                        break@loop
+                    }
+                }
+                if (differ) out.add(id)
+            }
+            return out
         }
     }
 
