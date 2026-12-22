@@ -100,6 +100,7 @@ class RouteAheadBuilder(
     fun build(graph: RoadGraph, edge: Int, offset: Double, chooser: ForkChooser? = null): RouteAhead {
         val segs = ArrayList<RouteSegment>()
         val raw = ArrayList<UpcomingFacility>()
+        val seenNames = HashMap<String, Double>()
         val forkInfo = ArrayList<Fork>()
         val forks = ArrayList<Double>()
         val changes = ArrayList<RoadChange>()
@@ -118,12 +119,27 @@ class RouteAheadBuilder(
                 break
             }
             val take = min(cur.length - off, maxLength - dist).coerceAtLeast(0.0)
-            segs.add(RouteSegment(cur.id, off, off + take, dist))
+            var uturnDetected = false
             for (a in graph.anchors[cur.id]) {
                 if (a.offset < off - 1e-6 || a.offset > off + take) continue
                 if (first && a.offset < off + 1.0) continue // 通過済み
-                raw.add(UpcomingFacility(a.facility, dist + (a.offset - off), cur.id, a.offset))
+                val fDist = dist + (a.offset - off)
+                val name = a.facility.baseName
+                if (name.isNotEmpty() && a.facility.type != FacilityType.CAMERA && a.facility.type != FacilityType.TB) {
+                    val prevDist = seenNames[name]
+                    if (prevDist != null && fDist - prevDist >= 2500.0) {
+                        uturnDetected = true
+                        break
+                    }
+                    if (prevDist == null) seenNames[name] = fDist
+                }
+                raw.add(UpcomingFacility(a.facility, fDist, cur.id, a.offset))
             }
+            if (uturnDetected) {
+                end = RouteEnd.LOOP
+                break
+            }
+            segs.add(RouteSegment(cur.id, off, off + take, dist))
             dist += take
             first = false
             if (dist >= maxLength - 1e-6) {
@@ -243,6 +259,46 @@ class RouteAheadBuilder(
     private fun addFacility(
         out: MutableList<UpcomingFacility>,
         seen: MutableSet<String>,
+        f: Facility,
+        distance: Double,
+        edge: Int,
+        offset: Double
+    ) {
+        if (!seen.add(f.id)) return
+        if (f.type == FacilityType.CAMERA) {
+            // 同じ取締機が門型の両端など 2 ノードで登録されている場合だけ除く
+            if (out.none { it.facility.type == FacilityType.CAMERA && abs(distance - it.distance) < 60.0 }) {
+                out.add(UpcomingFacility(f, distance, edge, offset))
+            }
+            return
+        }
+        // 同名・同種別が 3km 以内に重複（出口分岐ノードと SA/PA 区域など）→ 先の方を残す。
+        // ただし先の方が「出口なし」で、こちらに出口がある（並行する車線の出口）なら、こちらに置き換える。
+        // SA・PA・道の駅は、種別（SA と PA）や名前の書き方（「ヶ」「ケ」・空白）が違っても同じ施設とみなす（v2.24）
+        val dupIndex = out.indexOfFirst {
+            distance - it.distance < 3000.0 && (
+                (it.facility.type == f.type && it.facility.baseName == f.baseName) ||
+                    (f.type.isRestArea && it.facility.type.isRestArea && it.facility.restKey == f.restKey)
+                )
+        }
+        if (dupIndex >= 0) {
+            if (out[dupIndex].facility.noExit && !f.noExit) out[dupIndex] = UpcomingFacility(f, distance, edge, offset)
+            return
+        }
+        // SA/PA 区域と、その出口分岐（種別推定が IC 等）の重複も同名なら除外
+        if (f.type.isRestArea && out.any { it.facility.restKey == f.restKey && it.facility.typeInferred && distance - it.distance < 2000.0 }) return
+        out.add(UpcomingFacility(f, distance, edge, offset))
+    }
+
+    companion object {
+        fun isDisplayable(f: Facility): Boolean = f.type != FacilityType.TB || f.baseName.isNotEmpty() || f.etcOnly
+
+        /** 並行する車線を辿る長さの上限 */
+        private const val PARALLEL_MAX_M = 8000.0
+        /** 並行する車線へ移る連絡路（料金所の脇など）の長さの上限 */
+        private const val PARALLEL_MAX_LINK_M = 1200.0
+    }
+}et<String>,
         f: Facility,
         distance: Double,
         edge: Int,
