@@ -35,9 +35,6 @@ object RoadContinuity {
             val e = graph.edges[o]
             // 同一ウェイを逆走する U ターンも除外
             if (e.wayId == cur.wayId && e.forwardOnWay != cur.forwardOnWay) continue
-            // 進行方向が135度以上反転する反対車線への U ターン折り返しを除外
-            val turn = abs(Geo.diffDeg(e.startBearing, cur.endBearing))
-            if (turn >= 135.0) continue
             list.add(o to score(cur, e))
         }
         list.sortByDescending { it.second }
