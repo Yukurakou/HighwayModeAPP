@@ -22,7 +22,7 @@ object RoadContinuity {
         if (n.roadClass.rank == c.roadClass.rank) s += 1.0
         if (n.toll == c.toll) s += 0.5
         val turn = abs(Geo.diffDeg(next.startBearing, cur.endBearing))
-        s -= turn / 20.0
+        s -= turn / 8.0
         return s
     }
 
