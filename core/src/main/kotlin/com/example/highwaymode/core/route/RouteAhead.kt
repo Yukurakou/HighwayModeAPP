@@ -3,6 +3,7 @@ package com.example.highwaymode.core.route
 import com.example.highwaymode.core.facility.Facility
 import com.example.highwaymode.core.facility.FacilityExtractor
 import com.example.highwaymode.core.facility.FacilityType
+import com.example.highwaymode.core.geo.Geo
 import com.example.highwaymode.core.graph.RoadContinuity
 import com.example.highwaymode.core.graph.RoadGraph
 import kotlin.math.abs
@@ -100,7 +101,6 @@ class RouteAheadBuilder(
     fun build(graph: RoadGraph, edge: Int, offset: Double, chooser: ForkChooser? = null): RouteAhead {
         val segs = ArrayList<RouteSegment>()
         val raw = ArrayList<UpcomingFacility>()
-        val seenNames = HashMap<String, Double>()
         val forkInfo = ArrayList<Fork>()
         val forks = ArrayList<Double>()
         val changes = ArrayList<RoadChange>()
@@ -119,27 +119,12 @@ class RouteAheadBuilder(
                 break
             }
             val take = min(cur.length - off, maxLength - dist).coerceAtLeast(0.0)
-            var uturnDetected = false
+            segs.add(RouteSegment(cur.id, off, off + take, dist))
             for (a in graph.anchors[cur.id]) {
                 if (a.offset < off - 1e-6 || a.offset > off + take) continue
                 if (first && a.offset < off + 1.0) continue // 通過済み
-                val fDist = dist + (a.offset - off)
-                val name = a.facility.baseName
-                if (name.isNotEmpty() && a.facility.type != FacilityType.CAMERA && a.facility.type != FacilityType.TB) {
-                    val prevDist = seenNames[name]
-                    if (prevDist != null && fDist - prevDist >= 2500.0) {
-                        uturnDetected = true
-                        break
-                    }
-                    if (prevDist == null) seenNames[name] = fDist
-                }
-                raw.add(UpcomingFacility(a.facility, fDist, cur.id, a.offset))
+                raw.add(UpcomingFacility(a.facility, dist + (a.offset - off), cur.id, a.offset))
             }
-            if (uturnDetected) {
-                end = RouteEnd.LOOP
-                break
-            }
-            segs.add(RouteSegment(cur.id, off, off + take, dist))
             dist += take
             first = false
             if (dist >= maxLength - 1e-6) {
@@ -158,15 +143,22 @@ class RouteAheadBuilder(
                 break
             }
             if (succ.size >= 2 && succ[0].second - succ[1].second < 2.0) forks.add(dist)
-            // 同じ路線（路線番号が共通・同名）の本線が続くなら、それを優先する。
-            // 本線の名前が変わる地点（国道23号 → 知立バイパス）で、旧名と同じ名前のランプへ
-            // 進んでしまい、その先で経路が終わる（施設が 1 つしか出ない）のを防ぐ
-            val usual = if (cur.attr.isLink) succ[0].first
-            else succ.firstOrNull { (id, _) ->
+            // 同じ路線（路線番号が共通・同名）の本線が複数ある場合（重複区間の分岐など）は、
+            // 進行方向が一番まっすぐ（曲がり角度が最小）の本線を優先する
+            val sameMains = if (cur.attr.isLink) emptyList()
+            else succ.filter { (id, _) ->
                 val n = graph.edges[id]
                 !n.attr.isLink && FacilityExtractor.sameRoute(cur.attr, n.attr)
-            }?.first ?: succ[0].first
-            // カーナビの案内に合わせる（案内の路線・方面へ進む分岐を選ぶ）
+            }
+            val usual = if (sameMains.size >= 2) {
+                sameMains.minByOrNull { (id, _) ->
+                    abs(Geo.diffDeg(graph.edges[id].startBearing, cur.endBearing))
+                }!!.first
+            } else if (sameMains.size == 1) {
+                sameMains[0].first
+            } else {
+                succ[0].first
+            }
             val pick = if (chooser != null && succ.size >= 2) chooser.choose(graph, dist, cur, succ, usual) else usual
             if (!cur.attr.isLink && succ.size >= 2) forkInfo.add(Fork(dist, cur.id, succ.map { it.first }.filter { it != pick }))
             val next = graph.edges[pick]
@@ -178,7 +170,6 @@ class RouteAheadBuilder(
             cur = next
             off = 0.0
         }
-        // 並行する別の車線（料金所の脇を通る連絡路・出口側の車線など）にある出口も、合流するなら前方の施設に含める
         raw.addAll(parallelBranchFacilities(graph, segs, forkInfo, dist))
         raw.sortBy { it.distance }
         val facs = ArrayList<UpcomingFacility>()
@@ -192,12 +183,6 @@ class RouteAheadBuilder(
         )
     }
 
-    /**
-     * 分岐で選ばなかった側が、同じ路線の並行する車線（または短い連絡路を経た同じ路線の本線）で、
-     * 先で前方経路に合流する場合、その側にある出口・SA/PA・JCT を返す。
-     * 例: 播但連絡道路の福崎付近は、通過する車線（有料）と、福崎南・福崎・福崎北の出口がある車線（無料区間）に分かれている。
-     * 通過する側を前方経路にすると、出口側の 3 つの IC が飛ばされてしまう。
-     */
     private fun parallelBranchFacilities(graph: RoadGraph, segs: List<RouteSegment>, forkInfo: List<Fork>, routeLength: Double): List<UpcomingFacility> {
         if (forkInfo.isEmpty()) return emptyList()
         val onRoute = HashMap<Int, Double>(segs.size * 2)
@@ -220,7 +205,6 @@ class RouteAheadBuilder(
                 var guard = 0
                 while (guard++ < 80 && d - fk.dist < PARALLEL_MAX_M) {
                     if (e.id in routeEdges) {
-                        // 前方経路そのものに戻った
                         rejoined = true
                         break
                     }
@@ -229,7 +213,6 @@ class RouteAheadBuilder(
                         if (linkRun > PARALLEL_MAX_LINK_M) break
                     } else {
                         linkRun = 0.0
-                        // 同じ路線の本線だけ（一般道・別の路線へ出たら終わり）
                         if (!FacilityExtractor.sameRoute(base.attr, e.attr)) break
                         sawMain = true
                         for (a in graph.anchors[e.id]) {
@@ -266,15 +249,16 @@ class RouteAheadBuilder(
     ) {
         if (!seen.add(f.id)) return
         if (f.type == FacilityType.CAMERA) {
-            // 同じ取締機が門型の両端など 2 ノードで登録されている場合だけ除く
             if (out.none { it.facility.type == FacilityType.CAMERA && abs(distance - it.distance) < 60.0 }) {
                 out.add(UpcomingFacility(f, distance, edge, offset))
             }
             return
         }
-        // 同名・同種別が 3km 以内に重複（出口分岐ノードと SA/PA 区域など）→ 先の方を残す。
-        // ただし先の方が「出口なし」で、こちらに出口がある（並行する車線の出口）なら、こちらに置き換える。
-        // SA・PA・道の駅は、種別（SA と PA）や名前の書き方（「ヶ」「ケ」・空白）が違っても同じ施設とみなす（v2.24）
+        if (f.baseName.isNotEmpty() && f.baseName != "インターチェンジ" &&
+            out.any { it.facility.type == f.type && it.facility.baseName == f.baseName }
+        ) {
+            return
+        }
         val dupIndex = out.indexOfFirst {
             distance - it.distance < 3000.0 && (
                 (it.facility.type == f.type && it.facility.baseName == f.baseName) ||
@@ -285,7 +269,6 @@ class RouteAheadBuilder(
             if (out[dupIndex].facility.noExit && !f.noExit) out[dupIndex] = UpcomingFacility(f, distance, edge, offset)
             return
         }
-        // SA/PA 区域と、その出口分岐（種別推定が IC 等）の重複も同名なら除外
         if (f.type.isRestArea && out.any { it.facility.restKey == f.restKey && it.facility.typeInferred && distance - it.distance < 2000.0 }) return
         out.add(UpcomingFacility(f, distance, edge, offset))
     }
@@ -293,10 +276,7 @@ class RouteAheadBuilder(
     companion object {
         fun isDisplayable(f: Facility): Boolean = f.type != FacilityType.TB || f.baseName.isNotEmpty() || f.etcOnly
 
-        /** 並行する車線を辿る長さの上限 */
         private const val PARALLEL_MAX_M = 8000.0
-        /** 並行する車線へ移る連絡路（料金所の脇など）の長さの上限 */
         private const val PARALLEL_MAX_LINK_M = 1200.0
     }
 }
-
