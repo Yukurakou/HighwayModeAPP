@@ -17,7 +17,7 @@ object RoadContinuity {
         var s = 0.0
         if (c.normRefs.isNotEmpty() && n.normRefs.any { it in c.normRefs }) s += 4.0
         if (c.normName != null && c.normName == n.normName) s += 4.0
-        if (!c.isLink && n.isLink) s -= 3.0
+        if (!c.isLink && n.isLink) s -= 8.0
         if (c.isLink && !n.isLink) s += 1.0
         if (n.roadClass.rank == c.roadClass.rank) s += 1.0
         if (n.toll == c.toll) s += 0.5
