@@ -101,6 +101,9 @@ class RouteAheadBuilder(
     fun build(graph: RoadGraph, edge: Int, offset: Double, chooser: ForkChooser? = null): RouteAhead {
         val segs = ArrayList<RouteSegment>()
         val raw = ArrayList<UpcomingFacility>()
+        // 通ってきた経路の座標履歴（約200mおきに [道のり, 緯度, 経度] を記録し、反対車線へのUターン並走を検知する）
+        val trace = ArrayList<DoubleArray>()
+        var lastTraceDist = -500.0
         val forkInfo = ArrayList<Fork>()
         val forks = ArrayList<Double>()
         val changes = ArrayList<RoadChange>()
@@ -119,6 +122,31 @@ class RouteAheadBuilder(
                 break
             }
             val take = min(cur.length - off, maxLength - dist).coerceAtLeast(0.0)
+            // 終点で折り返して「1.0km〜8.0km前に自分が通った本線の真横（120m以内）」に戻ってきたらUターン終点とみなす
+            if (!first && !cur.attr.isLink && take > 10.0) {
+                val midLat = cur.lat[cur.pointCount / 2]
+                val midLon = cur.lon[cur.pointCount / 2]
+                val midDist = dist + take * 0.5
+                var foldedBack = false
+                for (t in trace) {
+                    val delta = midDist - t[0]
+                    if (delta < 1000.0) break
+                    if (delta <= 8000.0 && Geo.distance(t[1], t[2], midLat, midLon) < 120.0) {
+                        foldedBack = true
+                        break
+                    }
+                }
+                if (foldedBack) {
+                    end = RouteEnd.ROAD_END
+                    break
+                }
+            }
+            if (!cur.attr.isLink && dist - lastTraceDist >= 200.0) {
+                val p = DoubleArray(2)
+                cur.pointAt(off, p)
+                trace.add(doubleArrayOf(dist, p[0], p[1]))
+                lastTraceDist = dist
+            }
             segs.add(RouteSegment(cur.id, off, off + take, dist))
             for (a in graph.anchors[cur.id]) {
                 if (a.offset < off - 1e-6 || a.offset > off + take) continue
